@@ -1,6 +1,6 @@
 # All-In Installer & Update for Batocera (Switch 2)
 
-*Created by DeLorean23* · [Deutsche Anleitung: LIESMICH.md](LIESMICH.md)
+*Created by DeLorean23*
 
 ## What is this?
 
