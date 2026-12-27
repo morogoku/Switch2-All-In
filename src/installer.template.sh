@@ -282,7 +282,7 @@ use_disk_shader_cache=true
 region_index\default=false
 region_index=2
 language_index\default=false
-language_index=3
+language_index=5
 
 [UI]
 gui_hide_backend_warning\default=false
