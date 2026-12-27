@@ -30,8 +30,7 @@ chmod +x "$STAGE/roms/ports/$NAME.sh"
 bash -n "$STAGE/roms/ports/$NAME.sh"
 cp "$ROOT/assets/cover.jpg" "$STAGE/roms/ports/images/$NAME.jpg"
 cp "$ROOT/README.md" "$STAGE/README.txt"
-cp "$ROOT/LIESMICH.md" "$STAGE/LIESMICH.txt"
-(cd "$STAGE" && zip -qr "$DIST/$NAME.zip" README.txt LIESMICH.txt roms)
+(cd "$STAGE" && zip -qr "$DIST/$NAME.zip" README.txt roms)
 cp "$STAGE/roms/ports/$NAME.sh" "$DIST/"
 rm -rf "$STAGE"
 echo "built: dist/$NAME.zip"
