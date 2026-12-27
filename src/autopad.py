@@ -1,16 +1,8 @@
 #!/usr/bin/python3
-# Sets the controller of a Switch 2 emulator ONCE, the first time it starts,
-# so the controller works right away (no keyboard default). After that the
-# controller settings are never touched again (your own changes stay).
-#   autopad.py <emulator id>
-# Runs in the installer and before every start; does something only while
-# player 1 is still on keyboard:
-# - Eglantine: the connected controllers are written (controller 1 -> player 1,
-#   ... up to 8), with the same default mapping the emulator uses itself
-#   when you switch the input from keyboard to the controller
-# - every other emulator: a copy of the controller settings of Eglantine,
-#   or the connected controllers if Eglantine has none yet
+# Restore SDL controller profiles on launch. Lichii manages changes itself.
+# Usage: autopad.py <emulator id> [--redetect]
 # Created by DeLorean23
+import re
 import ctypes
 import glob
 import os
@@ -272,8 +264,143 @@ def write_detected(cfg, pads):
         cfg.set(c, "player_%d_connected" % n, "false")
 
 
+def player_values(cfg, n):
+    prefix = "player_%d_" % n
+    return {k[len(prefix):]: v for k, v in cfg.items("Controls")
+            if k.startswith(prefix)} if cfg.has_section("Controls") else {}
+
+
+def device_key(values):
+    # Qt may reorder fields. A port distinguishes identical SDL devices.
+    devices = set()
+    for name, value in values.items():
+        if not name.startswith(("button_", "lstick", "rstick")):
+            continue
+        if "engine:sdl" not in value:
+            continue
+        guid = re.search(r'guid:([0-9a-fA-F]{32})\b', value)
+        port = re.search(r'port:(\d+)\b', value)
+        if guid:
+            devices.add(guid[1].lower() + ":" + (port[1] if port else "0"))
+    if len(devices) > 1:
+        raise ValueError("Mixed SDL devices in one player, settings unchanged")
+    return next(iter(devices), None)
+
+
+def switch_profiles(reset):
+    import json
+    import shutil
+    from pathlib import Path
+
+    pads = list_pads()[:MAX_PLAYERS]
+    if reset and len(pads) != 1:
+        raise SystemExit("Connect exactly one controller to reset player 1")
+    if not pads:
+        log("No controller detected, keeping settings")
+        return
+
+    ini = Path(ini_of(EMU))
+    store = Path(MARKER).with_name("controller-profiles.json")
+    if store.is_file():
+        saved = json.loads(store.read_text(encoding="utf-8"))
+        if not isinstance(saved, dict):
+            raise ValueError("Invalid controller profiles")
+    else:
+        saved = {}
+    profiles = saved.copy()
+    cfg = read_cfg(str(ini))
+    current = [player_values(cfg, i) for i in range(MAX_PLAYERS)]
+    active = {}
+    for i, values in enumerate(current):
+        if values.get("connected", "true" if not i else "false").lower() in ("false", "0"):
+            continue
+        if reset and i:
+            continue
+        key = device_key(values)
+        if key:
+            if key in active.values():
+                # Keep the first player's profile if an old slot duplicates it.
+                continue
+            active[i] = key
+            profiles[key] = values
+        elif i and values and not reset:
+            log("Keeping manually configured non-SDL player")
+            return
+
+    wanted = []
+    for pad in pads:
+        guid = pad["guid"].lower()
+        if not re.fullmatch("[0-9a-f]{32}", guid) or guid == "0" * 32:
+            raise ValueError("Invalid SDL GUID")
+        wanted.append(guid + ":" + str(sum(k.startswith(guid + ":") for k in wanted)))
+
+    if reset and any(device_key(v) == wanted[0] and v.get("connected") == "true"
+                     for v in current[1:]):
+        raise SystemExit("Controller already assigned to another player")
+    # Keep player order when SDL enumerates the same devices differently.
+    if not reset and set(active) == set(range(len(wanted))) and set(active.values()) == set(wanted):
+        changed = False
+    else:
+        changed = True
+        detected = configparser.RawConfigParser()
+        write_detected(detected, pads)
+        if not cfg.has_section("Controls"):
+            cfg.add_section("Controls")
+        for i, key in enumerate(wanted):
+            values = player_values(detected, i) if reset or key not in profiles else profiles[key]
+            if reset or key not in profiles:
+                for binding in ("button_a", "button_b", "lstick", "rstick"):
+                    if device_key({binding: values.get(binding, "")}) != key:
+                        raise ValueError("Incomplete SDL mapping, settings unchanged")
+            if not isinstance(values, dict) or device_key(values) != key:
+                raise ValueError("Invalid controller profile, settings unchanged")
+            prefix = "player_%d_" % i
+            for name in current[i]:
+                cfg.remove_option("Controls", prefix + name)
+            for name, val in values.items():
+                cfg.set("Controls", prefix + name, val)
+            cfg.set("Controls", prefix + "connected", "true")
+            cfg.set("Controls", prefix + "connected\\default", "false")
+            profiles[key] = player_values(cfg, i)
+            log("%s: player %d -> %s" % (EMU, i + 1, key))
+
+    # Clear stale SDL bindings even when the remaining player did not change.
+    if not reset:
+        for i in range(len(wanted), MAX_PLAYERS):
+            values = current[i]
+            key = device_key(values)
+            if not key:
+                continue
+            # Preserve a previously disabled pad without overwriting P1.
+            profiles.setdefault(key, values)
+            prefix = "player_%d_" % i
+            for name in values:
+                if name.startswith(("button_", "lstick", "rstick", "motionleft", "motionright")):
+                    cfg.remove_option("Controls", prefix + name)
+            cfg.set("Controls", prefix + "connected", "false")
+            cfg.set("Controls", prefix + "connected\\default", "false")
+            changed = True
+            log("%s: cleared inactive player %d" % (EMU, i + 1))
+
+    if changed and ini.is_file():
+        backup = Path(str(ini) + (".bak-" + str(time.time_ns()) if reset else ".before-profiles"))
+        if not backup.exists():
+            shutil.copy2(ini, backup)
+            log("backup: " + str(backup))
+    if profiles != saved:
+        store.parent.mkdir(parents=True, exist_ok=True)
+        tmp = store.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(profiles, indent=2, sort_keys=True), encoding="utf-8")
+        os.replace(tmp, store)
+    if changed:
+        save_cfg(cfg, str(ini))
+        done("%s: controller profiles applied" % EMU)
+
+
 def main():
     redetect = sys.argv[2:] == ["--redetect"]
+    if EMU not in ("lichii", "lichii-pgo"):
+        return switch_profiles(redetect)
     if os.path.exists(MARKER) and not redetect:
         return                                        # set once already: never touch again
     ini = ini_of(EMU)
