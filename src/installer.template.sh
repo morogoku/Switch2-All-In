@@ -326,6 +326,12 @@ write_helpers() {
     extract_payload HOTKEY "$BASE/hotkey.py"
     extract_payload DIALOGPAD "$BASE/dialogpad.py"
     extract_payload AUTOPAD "$BASE/autopad.py"
+    mkdir -p "$BASE/lib" || fail "Cannot create SDL directory"
+    extract_payload SDLLICENSE "$BASE/lib/SDL3-LICENSE.txt" || fail "Cannot extract SDL license"
+    extract_payload SDL3 "$BASE/lib/libSDL3.so.0.tmp" &&
+        test -s "$BASE/lib/libSDL3.so.0.tmp" &&
+        mv -f "$BASE/lib/libSDL3.so.0.tmp" "$BASE/lib/libSDL3.so.0" ||
+        fail "Cannot install private SDL3"
 
     cat > "$BASE/launch.sh" <<'SH'
 #!/bin/bash
@@ -813,6 +819,12 @@ __HOTKEY_END__
 __DIALOGPAD_BEGIN__
 @@DIALOGPAD@@
 __DIALOGPAD_END__
+__SDL3_BEGIN__
+@@SDL3@@
+__SDL3_END__
+__SDLLICENSE_BEGIN__
+@@SDLLICENSE@@
+__SDLLICENSE_END__
 __AUTOPAD_BEGIN__
 @@AUTOPAD@@
 __AUTOPAD_END__

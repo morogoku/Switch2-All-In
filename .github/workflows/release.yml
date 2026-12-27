@@ -36,6 +36,9 @@ jobs:
       - name: Build ZIP
         if: steps.check.outputs.exists == 'false'
         run: |
+          sudo apt-get update
+          sudo apt-get install -y libudev-dev
+          bash tools/build-sdl3.sh
           ./build.sh "${{ steps.v.outputs.version }}"
           cp "dist/All-In Installer & Update.zip" "All-In.Installer.Update.zip"
 

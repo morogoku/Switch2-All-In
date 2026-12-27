@@ -29,6 +29,13 @@ def log(msg):
 
 
 def find_sdl():
+    private = os.path.join(BASE, "lib", "libSDL3.so.0")
+    if os.path.isfile(private):
+        try:
+            ctypes.CDLL(private)
+            return private
+        except OSError as exc:
+            log("private SDL unavailable, using fallback: %s" % exc)
     pats = [os.path.join(BASE, "emus", EMU, "usr", "lib*", "libSDL3.so*"),
             os.path.join(BASE, "emus", EMU, "**", "libSDL3.so*"),
             "/usr/lib/libSDL3.so*", "/usr/lib64/libSDL3.so*"]
@@ -63,7 +70,8 @@ def list_pads():
         return []
     log("SDL library: " + lib)
     # same SDL settings as the emulator (they change how controllers are found)
-    for k, v in {"SDL_JOYSTICK_HIDAPI_XBOX": "0", "SDL_JOYSTICK_HIDAPI_SWITCH": "0",
+    for k, v in {"SDL_JOYSTICK_HIDAPI": "1", "SDL_JOYSTICK_HIDAPI_PS4": "1",
+                 "SDL_JOYSTICK_HIDAPI_XBOX": "0", "SDL_JOYSTICK_HIDAPI_SWITCH": "1",
                  "SDL_JOYSTICK_HIDAPI_JOY_CONS": "1", "SDL_JOYSTICK_HIDAPI_STEAM": "1",
                  "SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS": "1"}.items():
         os.environ.setdefault(k, v)
@@ -265,13 +273,37 @@ def write_detected(cfg, pads):
 
 
 def main():
-    if os.path.exists(MARKER):
+    redetect = sys.argv[2:] == ["--redetect"]
+    if os.path.exists(MARKER) and not redetect:
         return                                        # set once already: never touch again
     ini = ini_of(EMU)
     try:
         cfg = read_cfg(ini)
     except Exception as e:
         log("cannot read %s: %s" % (ini, e))
+        return
+    if redetect:
+        import shutil, time
+        pads = list_pads()
+        if len(pads) != 1:
+            raise SystemExit("Connect exactly one controller to reset player 1")
+        detected = configparser.RawConfigParser()
+        write_detected(detected, pads)
+        for key in ("button_a", "button_b", "lstick", "rstick"):
+            value = detected.get("Controls", "player_0_" + key, fallback="")
+            if "engine:sdl" not in value or "guid:" + pads[0]["guid"] not in value:
+                raise SystemExit("Incomplete mapping, settings unchanged")
+        if os.path.isfile(ini):
+            backup = str(ini) + ".bak-" + str(time.time_ns())
+            shutil.copy2(ini, backup)
+            log("backup: " + backup)
+        if not cfg.has_section("Controls"):
+            cfg.add_section("Controls")
+        for key, value in detected.items("Controls"):
+            if key.startswith("player_0_"):
+                cfg.set("Controls", key, value)
+        save_cfg(cfg, ini)
+        done("%s: player 1 updated" % EMU)
         return
     if has_pad(cfg):
         done("%s: controller already set, kept" % EMU)

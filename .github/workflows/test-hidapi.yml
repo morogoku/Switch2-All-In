@@ -1,0 +1,24 @@
+name: Test HIDAPI
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build private SDL and installer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libudev-dev
+          bash tools/build-sdl3.sh
+          bash build.sh
+          unzip -t "dist/All-In Installer & Update.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: all-in-hidapi
+          if-no-files-found: error
+          path: |
+            dist/*.zip
+            assets/libSDL3.so.0
+            assets/SDL3-LICENSE.txt
