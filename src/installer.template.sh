@@ -4,7 +4,7 @@
 #   Eglantine (normal + PGO)  https://github.com/Djihads80/Eglantine
 #   Lichii    (normal + PGO)  https://github.com/zortos293/Lichii
 #   Orchid    (normal + PGO)  https://github.com/MythosOfs/Orchid
-#   Fritchii  (Linux build)   https://github.com/xTopher1049/Fritchii-linux
+#   Fritchii  (Linux build)   https://github.com/Frizti/Fritchii
 #   Hortensia                 https://github.com/justr4mzi/hortensia
 #   Eglantine SmileyTatsu (normal + PGO) https://github.com/SmileyTatsu/Eglantine
 # Every game can get its own emulator (hold the button on a game -> game options).
@@ -25,7 +25,7 @@ EMUS=(
     "lichii-pgo|Lichii PGO|zortos293/Lichii|pgo"
     "orchid|Orchid|MythosOfs/Orchid|normal"
     "orchid-pgo|Orchid PGO|MythosOfs/Orchid|pgo"
-    "fritchii|Fritchii|xTopher1049/Fritchii-linux|normal"
+    "fritchii|Fritchii|Frizti/Fritchii|normal"
     "hortensia|Hortensia|justr4mzi/hortensia|normal"
     "smileytatsu|Eglantine SmileyTatsu|SmileyTatsu/Eglantine|normal"
     "smileytatsu-pgo|Eglantine SmileyTatsu PGO|SmileyTatsu/Eglantine|pgo"

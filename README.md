@@ -15,7 +15,7 @@
 | **Eglantine** (default) | normal + PGO | https://github.com/Djihads80/Eglantine |
 | **Lichii** | normal + PGO | https://github.com/zortos293/Lichii |
 | **Orchid** | normal + PGO | https://github.com/MythosOfs/Orchid |
-| **Fritchii** (Linux build) | normal | https://github.com/xTopher1049/Fritchii-linux (Linux build of https://github.com/Frizti/Fritchii) |
+| **Fritchii** | normal | https://github.com/Frizti/Fritchii |
 | **Hortensia** | normal | https://github.com/justr4mzi/hortensia (combines Lichii, Eglantine, Orchid, Selevet, SmileyTatsu, Fritchii and more in one build) |
 | **Eglantine SmileyTatsu** | normal + PGO | https://github.com/SmileyTatsu/Eglantine (Mario Kart World, AMD and NVIDIA builds) |
 
