@@ -12,16 +12,16 @@
 
 | Emulator | Builds | Project |
 |---|---|---|
-| **Eglantine** (default) | normal + PGO | https://github.com/Djihads80/Eglantine |
-| **Lichii** | normal + PGO | https://github.com/zortos293/Lichii |
-| **Orchid** | normal + PGO | https://github.com/ishtiaq156/Orchid |
-| **Fritchii** | normal | https://github.com/Frizti/Fritchii |
-| **Hortensia** | normal | https://github.com/justr4mzi/hortensia (combines Lichii, Eglantine, Orchid, Selevet, SmileyTatsu, Fritchii and more in one build) |
-| **Eglantine SmileyTatsu** | normal + PGO | https://github.com/SmileyTatsu/Eglantine (Mario Kart World, AMD and NVIDIA builds) |
+| **Eglantine** (default) | Auto (PGO preferred) | https://github.com/Djihads80/Eglantine |
+| **Lichii** | Auto (PGO preferred) | https://github.com/zortos293/Lichii |
+| **Orchid** | Auto (PGO preferred) | https://github.com/ishtiaq156/Orchid |
+| **Fritchii** | Auto (PGO preferred) | https://github.com/Frizti/Fritchii |
+| **Hortensia** | Auto (PGO preferred) | https://github.com/justr4mzi/hortensia (combines Lichii, Eglantine, Orchid, Selevet, SmileyTatsu, Fritchii and more in one build) |
+| **Eglantine SmileyTatsu** | Auto (PGO preferred) | https://github.com/SmileyTatsu/Eglantine (Mario Kart World, AMD and NVIDIA builds) |
 
-The installer always downloads the newest Linux x86_64 AppImage of each emulator from its GitHub releases. If a project has no Linux build (yet), it is skipped and shown as "no Linux build available"; it is added automatically on a later run as soon as a build exists.
+The installer automatically downloads the latest compatible Linux x86_64 AppImage of each emulator from its GitHub releases. If a project has no compatible Linux build, it is skipped and shown as "no Linux build available". It will be installed automatically on a later run once a compatible build becomes available.
 
-**PGO** builds are optimised with a profile (often faster). The normal build is the fallback if the PGO build does not start or crashes on your PC.
+**Automatic build selection (Auto):** The installer prioritises PGO (Profile-Guided Optimisation) builds, which are optimised for better performance. If a PGO build is not available in the latest compatible release, the normal build is selected instead. Only one build per emulator is installed, reducing disk usage and simplifying emulator selection in Batocera.
 
 ## Download
 

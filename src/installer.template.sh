@@ -17,18 +17,14 @@ set -uo pipefail
 
 ALLIN_VERSION="@@VERSION@@"
 
-#   id | name | GitHub repo | build
+#   id | name | GitHub repo | build (auto, normal, pgo)
 EMUS=(
-    "eglantine|Eglantine|Djihads80/Eglantine|normal"
-    "eglantine-pgo|Eglantine PGO|Djihads80/Eglantine|pgo"
-    "lichii|Lichii|zortos293/Lichii|normal"
-    "lichii-pgo|Lichii PGO|zortos293/Lichii|pgo"
-    "orchid|Orchid|ishtiaq156/Orchid|normal"
-    "orchid-pgo|Orchid PGO|ishtiaq156/Orchid|pgo"
-    "fritchii|Fritchii|Frizti/Fritchii|normal"
-    "hortensia|Hortensia|justr4mzi/hortensia|normal"
-    "smileytatsu|Eglantine SmileyTatsu|SmileyTatsu/Eglantine|normal"
-    "smileytatsu-pgo|Eglantine SmileyTatsu PGO|SmileyTatsu/Eglantine|pgo"
+    "eglantine|Eglantine|Djihads80/Eglantine|auto"
+    "lichii|Lichii|zortos293/Lichii|auto"
+    "orchid|Orchid|ishtiaq156/Orchid|auto"
+    "fritchii|Fritchii|Frizti/Fritchii|auto"
+    "hortensia|Hortensia|justr4mzi/hortensia|auto"
+    "smileytatsu|Eglantine SmileyTatsu|SmileyTatsu/Eglantine|auto"
 )
 DEFAULT_EMU="eglantine"
 
@@ -609,16 +605,16 @@ for e in emus:
         rels = [r for r in rels if isinstance(r, dict) and not r.get("draft")
                 and not str(r.get("tag_name", "")).startswith("branch-")]
         rels.sort(key=lambda r: r.get("published_at") or "", reverse=True)
-        done = False
+        # Auto: prefer PGO, fallback to normal within the same release
+        modes = (True, False) if build == "auto" else (build == "pgo",)
         for r in rels:
-            for a in r.get("assets", []):
-                if ok_name(a.get("name", ""), build == "pgo"):
-                    title = (r.get("name") or r["tag_name"]).replace("|", "/").strip()
-                    out = "|".join([eid, r["tag_name"], title, a["browser_download_url"],
-                                    str(a.get("size", 0)), a["name"]])
-                    done = True
-                    break
-            if done:
+            assets = r.get("assets", [])
+            a = next((a for pgo in modes for a in assets
+                      if ok_name(a.get("name", ""), pgo)), None)
+            if a:
+                title = (r.get("name") or r["tag_name"]).replace("|", "/").strip()
+                out = "|".join([eid, r["tag_name"], title, a["browser_download_url"],
+                                str(a.get("size", 0)), a["name"]])
                 break
     print(out)
 PY
