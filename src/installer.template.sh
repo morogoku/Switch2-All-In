@@ -3,7 +3,7 @@
 # Installs several Switch 2 emulators into one system "Switch 2":
 #   Eglantine (normal + PGO)  https://github.com/Djihads80/Eglantine
 #   Lichii    (normal + PGO)  https://github.com/zortos293/Lichii
-#   Orchid    (normal + PGO)  https://github.com/MythosOfs/Orchid
+#   Orchid    (normal + PGO)  https://github.com/ishtiaq156/Orchid
 #   Fritchii  (Linux build)   https://github.com/Frizti/Fritchii
 #   Hortensia                 https://github.com/justr4mzi/hortensia
 #   Eglantine SmileyTatsu (normal + PGO) https://github.com/SmileyTatsu/Eglantine
@@ -23,8 +23,8 @@ EMUS=(
     "eglantine-pgo|Eglantine PGO|Djihads80/Eglantine|pgo"
     "lichii|Lichii|zortos293/Lichii|normal"
     "lichii-pgo|Lichii PGO|zortos293/Lichii|pgo"
-    "orchid|Orchid|MythosOfs/Orchid|normal"
-    "orchid-pgo|Orchid PGO|MythosOfs/Orchid|pgo"
+    "orchid|Orchid|ishtiaq156/Orchid|normal"
+    "orchid-pgo|Orchid PGO|ishtiaq156/Orchid|pgo"
     "fritchii|Fritchii|Frizti/Fritchii|normal"
     "hortensia|Hortensia|justr4mzi/hortensia|normal"
     "smileytatsu|Eglantine SmileyTatsu|SmileyTatsu/Eglantine|normal"
