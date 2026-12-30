@@ -16,6 +16,15 @@ root, out, ver = sys.argv[1:4]
 def b64(p):
     return base64.encodebytes(open(p, "rb").read()).decode().rstrip("\n")
 t = open(root + "/src/installer.template.sh").read()
+import json
+from pathlib import Path
+catalogs = {p.stem: json.loads(p.read_text(encoding="utf-8-sig"))
+            for p in sorted((Path(root) / "src/locales").glob("*.json"))}
+if not {"es", "de", "fr", "it", "pt"}.issubset(catalogs):
+    sys.exit("Missing Switch 2 menu translations")
+payload = base64.encodebytes(json.dumps(catalogs).encode()).decode().strip()
+t = t.replace("@@LOCALES@@", payload)
+t = t.replace("@@LANGHELPER@@", b64(root + "/src/menu_language.py"))
 for key, val in {"@@VERSION@@": ver,
                  "@@FEATURES@@": b64(root + "/src/es_features_switch2.cfg"),
                  "@@OPTIONS@@": b64(root + "/src/options.py"),

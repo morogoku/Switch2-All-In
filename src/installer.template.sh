@@ -482,13 +482,23 @@ $emus    </emulators>
   </system>
 </systemList>
 XML
-    # Keep the last working menu if extraction or validation fails.
-    extract_payload FEATURES "$ES_FEAT.tmp" &&
-        python3 -c 'import sys, xml.etree.ElementTree as ET
-root = ET.parse(sys.argv[1]).getroot()
-if root.tag != "features" or not root.findall("emulator/feature"):
-    sys.exit("Invalid Switch 2 features file")' "$ES_FEAT.tmp" &&
-        mv -f "$ES_FEAT.tmp" "$ES_FEAT" || fail "Could not install Switch 2 features"
+    # Keep English as the source, only localize text shown by EmulationStation.
+    extract_payload FEATURES "$BASE/es_features_switch2.en.cfg" &&
+        extract_payload LOCALES "$BASE/menu-locales.json" &&
+        extract_payload LANGHELPER "$BASE/menu_language.py" &&
+        python3 "$BASE/menu_language.py" || fail "Could not install Switch 2 menu"
+    if [[ ! -e /boot/postshare.sh && ! -L /boot/postshare.sh && ! -e "$BASE/.skip-language-hook" ]]; then
+        echo "Optional: create /boot/postshare.sh to update the Switch 2 menu language on boot."
+        echo "If necessary, /boot will be remounted writable temporarily."
+        if ask_yes_no "Update the Switch 2 menu language on every boot?"; then
+            python3 "$BASE/menu_language.py" --enable-boot ||
+                echo "Could not enable automatic updates. Check the log and /boot mount options."
+        else
+            touch "$BASE/.skip-language-hook"
+        fi
+    elif [[ -e /boot/postshare.sh ]] && ! grep -Fq '/userdata/system/switch2/menu_language.py' /boot/postshare.sh; then
+        echo "Existing postshare.sh preserved. See LEEME.txt to enable updates on boot."
+    fi
 }
 
 # Asks for the reboot and does it (EmulationStation reads new systems/options only at start)
@@ -812,6 +822,12 @@ __SDL3_END__
 __SDLLICENSE_BEGIN__
 @@SDLLICENSE@@
 __SDLLICENSE_END__
+__LANGHELPER_BEGIN__
+@@LANGHELPER@@
+__LANGHELPER_END__
+__LOCALES_BEGIN__
+@@LOCALES@@
+__LOCALES_END__
 __FEATURES_BEGIN__
 @@FEATURES@@
 __FEATURES_END__
