@@ -17,6 +17,8 @@ def b64(p):
     return base64.encodebytes(open(p, "rb").read()).decode().rstrip("\n")
 t = open(root + "/src/installer.template.sh").read()
 for key, val in {"@@VERSION@@": ver,
+                 "@@FEATURES@@": b64(root + "/src/es_features_switch2.cfg"),
+                 "@@OPTIONS@@": b64(root + "/src/options.py"),
                  "@@SDL3@@": b64(root + "/assets/libSDL3.so.0"),
                  "@@SDLLICENSE@@": b64(root + "/assets/SDL3-LICENSE.txt"),
                  "@@POSTER@@": b64(root + "/assets/cover.jpg"),

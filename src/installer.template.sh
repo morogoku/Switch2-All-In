@@ -323,6 +323,7 @@ write_helpers() {
     mkdir -p "$BASE"
     extract_payload HOTKEY "$BASE/hotkey.py"
     extract_payload DIALOGPAD "$BASE/dialogpad.py"
+    extract_payload OPTIONS "$BASE/options.py" || fail "Cannot install options.py"
     extract_payload AUTOPAD "$BASE/autopad.py"
     mkdir -p "$BASE/lib" || fail "Cannot create SDL directory"
     extract_payload SDLLICENSE "$BASE/lib/SDL3-LICENSE.txt" || fail "Cannot extract SDL license"
@@ -382,17 +383,12 @@ export DISPLAY="${DISPLAY:-:0}"
 XN="${DISPLAY#*:}"; XN="${XN%%.*}"
 [[ -S "/tmp/.X11-unix/X$XN" ]] && export QT_QPA_PLATFORM=xcb
 cd "$BASE/data/$EMU" || exit 1     # "user" folder here = portable data folder
-# controller: set once if not set yet (copy of Eglantine), then never touched
-python3 "$BASE/autopad.py" "$EMU" >> "$LOG" 2>&1
+# Run controller detection first, then apply game overrides until exit.
+python3 "$BASE/options.py" prepare "$EMU" "$ROM" >> "$LOG" 2>&1 || exit 1
+trap 'python3 "$BASE/options.py" restore "$EMU" >> "$LOG" 2>&1' EXIT
 { echo "===== $(date) ====="; echo "Game: $ROM"; echo "Qt platform: ${QT_QPA_PLATFORM:-default}"; echo "Emulator: $EMU ($(head -n1 "$BASE/emus/$EMU/version.txt" 2>/dev/null))"; } >> "$LOG"
 
-# option "FULLSCREEN" from the advanced game options (game, then system)
-FS=""
-NAME="$(basename "$ROM")"
-for key in "switch2[\"$NAME\"].switch2_fullscreen" "switch2.switch2_fullscreen"; do
-    v="$(grep -F -- "$key=" "$CONF" 2>/dev/null | tail -n1 | cut -d= -f2- | tr -d '\r')"
-    if [[ -n "$v" ]]; then FS="$v"; break; fi
-done
+FS="$(python3 "$BASE/options.py" fullscreen "$EMU" "$ROM" 2>> "$LOG")"
 ARGS=(-g "$MAIN")
 [[ "$FS" == "0" ]] || ARGS=(-f "${ARGS[@]}")
 setsid "$BASE/emus/$EMU/AppRun" "${ARGS[@]}" >> "$LOG" 2>&1 &
@@ -419,28 +415,27 @@ export DISPLAY="${DISPLAY:-:0}"
 XN="${DISPLAY#*:}"; XN="${XN%%.*}"
 [[ -S "/tmp/.X11-unix/X$XN" ]] && export QT_QPA_PLATFORM=xcb
 cd "$BASE/data/$ID" || exit 1
-python3 "$BASE/autopad.py" "$ID" >> /userdata/system/logs/switch2.log 2>&1
+python3 "$BASE/options.py" pads "$ID" >> /userdata/system/logs/switch2.log 2>&1
 exec "$BASE/emus/$ID/AppRun"
 SH
     chmod +x "$BASE/launch.sh" "$BASE/app.sh"
 }
 
-# Controller for every installed emulator, set once (Eglantine first, the others
-# get a copy of it); never touched again afterwards
+# Respect system-wide controller preferences during installation.
 setup_controllers() {
     local e id
-    echo "Setting the controller (only where it is not set yet)..."
+    echo "Checking controller settings..."
     for e in "${EMUS[@]}"; do
         id="${e%%|*}"
         installed "$id" || continue
-        ( cd "$DATA_DIR/$id" && python3 "$BASE/autopad.py" "$id" ) 2>&1 | sed 's/^/  /'
+        ( cd "$DATA_DIR/$id" && python3 "$BASE/options.py" pads "$id" ) 2>&1 | sed 's/^/  /'
     done
     echo
 }
 
 # System "Switch 2" with every installed emulator, and the F1 entries
 write_system() {
-    local e id name first=1 emus="" feats=""
+    local e id name first=1 emus=""
     for e in "${EMUS[@]}"; do
         id="${e%%|*}"
         name="$(cut -d'|' -f2 <<< "$e")"
@@ -453,14 +448,6 @@ write_system() {
           <core$def>$id</core>
         </cores>
       </emulator>
-"
-            # options in "advanced game options" (needed so EmulationStation shows the menu)
-            feats+="  <emulator name=\"$id\" features=\"padtokeyboard\">
-    <feature name=\"FULLSCREEN\" group=\"SWITCH 2 OPTIONS\" value=\"switch2_fullscreen\" description=\"Start the game in fullscreen (default: on)\">
-      <choice name=\"On\" value=\"1\" />
-      <choice name=\"Off\" value=\"0\" />
-    </feature>
-  </emulator>
 "
             # F1 entry
             cat > "$APPDIR/switch2-$id.desktop" <<DESKTOP
@@ -495,11 +482,13 @@ $emus    </emulators>
   </system>
 </systemList>
 XML
-    cat > "$ES_FEAT" <<XML
-<?xml version="1.0" encoding="UTF-8"?>
-<features>
-$feats</features>
-XML
+    # Keep the last working menu if extraction or validation fails.
+    extract_payload FEATURES "$ES_FEAT.tmp" &&
+        python3 -c 'import sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+if root.tag != "features" or not root.findall("emulator/feature"):
+    sys.exit("Invalid Switch 2 features file")' "$ES_FEAT.tmp" &&
+        mv -f "$ES_FEAT.tmp" "$ES_FEAT" || fail "Could not install Switch 2 features"
 }
 
 # Asks for the reboot and does it (EmulationStation reads new systems/options only at start)
@@ -823,6 +812,12 @@ __SDL3_END__
 __SDLLICENSE_BEGIN__
 @@SDLLICENSE@@
 __SDLLICENSE_END__
+__FEATURES_BEGIN__
+@@FEATURES@@
+__FEATURES_END__
+__OPTIONS_BEGIN__
+@@OPTIONS@@
+__OPTIONS_END__
 __AUTOPAD_BEGIN__
 @@AUTOPAD@@
 __AUTOPAD_END__
