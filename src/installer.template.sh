@@ -233,17 +233,90 @@ emu_field() {  # emu_field <id> <1=id 2=name 3=repo 4=build>
 installed() { [[ -x "$EMU_DIR/$1/AppRun" ]]; }
 installed_version() { head -n1 "$EMU_DIR/$1/version.txt" 2>/dev/null; }
 
-link_dir() {  # link_dir <link> <target>: <link> points to <target>, files of a real folder are kept
-    mkdir -p "$2" "$(dirname "$1")"
+link_dir() {  # link_dir <link> <target> [registered firmware directory for NAND]
+    mkdir -p "$2" "$(dirname "$1")" || fail "Cannot prepare $1 -> $2"
     if [[ -L "$1" ]]; then
-        [[ "$(readlink "$1")" == "$2" ]] || ln -sfn "$2" "$1"
-    elif [[ -d "$1" ]]; then
-        cp -an "$1"/. "$2"/ 2>/dev/null
-        rm -rf "$1"
-        ln -s "$2" "$1"
+        [[ "$1" -ef "$2" ]] || fail "Unexpected link at $1 (expected $2). Check its target before retrying."
+    elif [[ ! -e "$1" ]]; then
+        ln -sT "$2" "$1" || fail "Cannot link $1 to $2"
+    elif [[ ! -d "$1" ]]; then
+        fail "Expected a directory at $1. Existing file preserved."
     else
-        rm -f "$1"
-        ln -s "$2" "$1"
+        python3 - "$@" <<'PY' || fail "Cannot migrate $1 to $2. Check the paths above before retrying."
+import os
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+
+source, target = map(Path, sys.argv[1:3])
+firmware = Path(sys.argv[3]) if len(sys.argv) > 3 else None
+pending = []
+
+def verify(src, dst):
+    with src.open('rb') as a, dst.open('rb') as b:
+        while True:
+            block = a.read(1024 * 1024)
+            if block != b.read(1024 * 1024):
+                raise SystemExit(f"Different contents: {src} and {dst}. Both files preserved.")
+            if not block:
+                return
+
+def inspect(src, dst):
+    # Only follow the firmware link created by setup_shared().
+    if (firmware and dst == target / 'system/Contents/registered'
+            and dst.is_symlink() and dst.samefile(firmware)):
+        dst = firmware
+    if src.is_symlink() or dst.is_symlink():
+        if src.is_symlink() and dst.exists() and src.samefile(dst):
+            return
+        raise SystemExit(f"Unexpected symbolic link: {src} -> {dst}")
+    if src.is_dir() and (not dst.exists() or dst.is_dir()):
+        if not dst.exists():
+            pending.append((src, dst))
+        for child in src.iterdir():
+            inspect(child, dst / child.name)
+    elif src.is_file() and (not dst.exists() or dst.is_file()):
+        if dst.exists():
+            verify(src, dst)
+        else:
+            pending.append((src, dst))
+    else:
+        raise SystemExit(f"Conflicting or unsupported entries: {src} and {dst}")
+
+# Check the entire merge before adding anything. Never overwrite shared files.
+for root in (target, firmware):
+    if root is not None:
+        a, b = source.resolve(), root.resolve()
+        if a == b or a in b.parents or b in a.parents:
+            raise SystemExit(f"Overlapping migration paths: {a} and {b}")
+inspect(source, target)
+for src, dst in pending:
+    if src.is_dir():
+        dst.mkdir()
+        continue
+    # Publish only complete, verified files. A concurrent destination must win.
+    with tempfile.NamedTemporaryFile(dir=dst.parent) as outgoing:
+        staged = Path(outgoing.name)
+        with src.open('rb') as incoming:
+            shutil.copyfileobj(incoming, outgoing)
+        outgoing.flush()
+        os.fsync(outgoing.fileno())
+        verify(src, staged)
+        shutil.copystat(src, staged)
+        os.link(staged, dst)
+
+# Keep the original tree on the same filesystem, including after a successful merge.
+backup = Path(tempfile.mkdtemp(prefix=f'.{source.name}-before-link-', dir=source.parent)) / source.name
+print(f"Migration backup: {backup}", flush=True)
+source.rename(backup)
+try:
+    source.symlink_to(target, target_is_directory=True)
+except OSError:
+    if not os.path.lexists(source):
+        backup.rename(source)
+    raise
+PY
     fi
 }
 
@@ -259,7 +332,7 @@ setup_shared() {
 setup_data() {  # setup_data <id>
     local u="$DATA_DIR/$1/user"
     mkdir -p "$u/config"
-    link_dir "$u/nand" "$SHARED/nand"
+    link_dir "$u/nand" "$SHARED/nand" "$FW_DIR"
     link_dir "$u/load" "$SHARED/load"
     link_dir "$u/sdmc" "$SHARED/sdmc"
     link_dir "$u/dump" "$SHARED/dump"
